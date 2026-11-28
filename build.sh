@@ -32,7 +32,7 @@ BLDR_IMAGE="${BLDR_IMAGE:-ghcr.io/shinsenkyo-net/sidero-bldr:v0.5.6}"
 # Pinned to extensions repo tag v1.13.7 (talos-extensions submodule).
 # Versions from siderolabs/extensions/network/vars.yaml @ v1.13.7.
 # Baked into the metal image initramfs via the imager profile (input.systemExtensions).
-TAILSCALE_IMAGE="${TAILSCALE_IMAGE:-ghcr.io/siderolabs/tailscale:1.98.8}"
+# tailscale removed 2026-11-28 (retired; see talos-local-cluster/NETWORK_PLAN.md)
 CLOUDFLARED_IMAGE="${CLOUDFLARED_IMAGE:-ghcr.io/siderolabs/cloudflared:2026.7.1}"
 
 # --- Build tag / image naming ---
@@ -141,7 +141,6 @@ docker run --rm --privileged --network host -v /dev:/dev --tmpfs /tmp:rw,exec,si
   --overlay-image "${REGISTRY}/talos-sbc-rk3528:${BUILD_TAG}" \
   --insecure --overlay-name radxa-e24c \
   --base-installer-image "${IMAGER_TAG}" \
-  --system-extension-image "${TAILSCALE_IMAGE}" \
   --system-extension-image "${CLOUDFLARED_IMAGE}" \
   --output /out 2>&1 | tail -3
 
@@ -159,7 +158,6 @@ customization:
     - talos.network.interface.ignore=end0
 input:
   systemExtensions:
-    - imageRef: '"${TAILSCALE_IMAGE}"'
     - imageRef: '"${CLOUDFLARED_IMAGE}"'
 overlay:
   name: radxa-e24c

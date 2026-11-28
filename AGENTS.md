@@ -14,7 +14,7 @@ The SBC kernel (`ghcr.io/shinsenkyo-net/talos-kernel-rk3528:6.18.39-e24c-1-talos
 
 ### 2. Use `--tmpfs /tmp` for builds on macOS
 
-macOS APFS is case-insensitive. The tailscale extension image has case-variant file pairs (`libip6t_HL.so` + `libip6t_hl.so`) that collide on APFS. `archiver.Untar` uses `os.O_EXCL` and fails.
+macOS APFS is case-insensitive. The (since removed) tailscale extension image had case-variant file pairs (`libip6t_HL.so` + `libip6t_hl.so`) that collide on APFS; keep the tmpfs for any future extension. `archiver.Untar` uses `os.O_EXCL` and fails.
 
 Both `build.sh` Step 6a (installer) and Step 6b (metal image) use `--tmpfs /tmp:rw,exec,size=2g` instead of `-v /tmp:/tmp`. Do not revert this.
 
@@ -35,7 +35,6 @@ If the hash differs from the known-good SBC kernel, the imager was built with th
 
 ### 5. Extensions are official Sidero images (no fork/build needed)
 
-- `ghcr.io/siderolabs/tailscale:1.98.8` — multi-arch (amd64 + arm64)
 - `ghcr.io/siderolabs/cloudflared:2026.7.1` — multi-arch (amd64 + arm64)
 - Versions pinned to extensions repo tag `v1.13.7` (see `network/vars.yaml`)
 
@@ -50,9 +49,9 @@ Reinstall is a LAST resort, not a first response.
 ### 7. Do not declare success without observed verification
 
 "Upgrade exit code 0" is NOT success. Success is:
-1. Node reachable at `55.55.55.243` over the network
+1. Node reachable at `e24c.lan` (55.55.55.240) over the network
 2. `talosctl get extensions` shows the expected extensions
-3. `talosctl services` shows `ext-tailscale` + `ext-cloudflared` as Running
+3. `talosctl services` shows `ext-cloudflared` as Running (no `ext-tailscale`: retired 2026-11-28)
 4. Node Ready in k8s
 
 ### 8. Stick to proven methods
@@ -68,7 +67,7 @@ existing images use `SOURCE_PREFIX`; both default to `ghcr.io/shinsenkyo-net`.
 | Artifact | Current tag | Purpose |
 |----------|-------------|---------|
 | `ghcr.io/shinsenkyo-net/imager-rk3528` | `v1.13.7-v14` | Imager (SBC kernel + effivarfs patch) |
-| `ghcr.io/shinsenkyo-net/talos-sbc-rk3528-installer` | `1.13.7-e24c-3-a6c1bdc` | Extended installer (tailscale + cloudflared baked in UKI) |
+| `ghcr.io/shinsenkyo-net/talos-sbc-rk3528-installer` | `1.13.7-e24c-4-570e655` | Extended installer (cloudflared baked in UKI; imager `v1.13.7-v14`, overlay `1.13.7-e24c-1-45e581e`) |
 
 ## Fork branch + tag
 
@@ -79,17 +78,16 @@ existing images use `SOURCE_PREFIX`; both default to `ghcr.io/shinsenkyo-net`.
 
 ## Cluster: shinsenkyo
 
-| Node | Role | IP | Tailscale IP | Talos version | Extensions |
-|------|------|----|----|----|----|
-| e24c | control-plane | 55.55.55.243 | 100.101.108.84 | v1.13.7-e24c-2-e794f71 | tailscale, cloudflared |
-| tenma | worker | 55.55.55.90 | 100.116.29.109 | v1.13.7 (factory schematic aa3a362a) | tailscale, cloudflared, nvidia 595.71.05, i915, intel-ucode, mei |
+| Node | Role | IP | Talos version | Extensions |
+|------|------|----|----|----|
+| e24c | control-plane | 55.55.55.240 (`e24c.lan`) | v1.13.7-e24c-2-e794f71 (installer `1.13.7-e24c-4-570e655`) | cloudflared |
+| tenma | worker | 55.55.55.243 | v1.13.7 (factory schematic 06c72ace) | cloudflared, drbd, nvidia 595.71.05, i915, intel-ucode, mei |
 
-SOPS-encrypted configs in `talos-local-cluster` (private repo). Decrypt before use:
+SOPS-encrypted configs in `talos-local-cluster` (private repo). Don't decrypt them by hand
+(raw decryption is blocked for agents by the workspace hooks); use the workspace credentials
+(`scripts/creds-unlock`, see the workspace `AGENTS.md`):
 ```bash
-export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
-sops --decrypt e24c/talosconfig > /tmp/tc.yaml
-TALOSCONFIG=/tmp/tc.yaml talosctl -n 55.55.55.243 version
-rm /tmp/tc.yaml
+talosctl --talosconfig ~/.talos/shinsenkyo.config -n e24c.lan version
 ```
 
 ## Known-good kernel hash (for verification)
